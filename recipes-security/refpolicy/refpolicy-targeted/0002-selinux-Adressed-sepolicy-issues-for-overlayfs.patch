@@ -1,0 +1,182 @@
+From 34ecddd16220bcbecad42a466cbaf6a415bc8a55 Mon Sep 17 00:00:00 2001
+From: Gargi Misra <gmisra@qti.qualcomm.com>
+Date: Tue, 1 Dec 2026 15:50:02 +0530
+Subject: [PATCH] selinux: Adressed sepolicy issues for overlayfs
+
+- labeled mirror-copy
+- mounting overlayfs reuires manage permission on multiple sepolicy domains
+
+Upstream-Status: Inappropriate [meta-qcom-abota specific]
+
+Signed-off-by: Gargi Misra <gmisra@qti.qualcomm.com>
+---
+ policy/modules/kernel/files.if    |  1 +
+ policy/modules/system/mount.te    | 80 ++++++++++++++++++++++++++++++-
+ policy/modules/system/swupdate.fc |  2 +
+ 3 files changed, 81 insertions(+), 2 deletions(-)
+
+diff --git a/policy/modules/kernel/files.if b/policy/modules/kernel/files.if
+index 0b2e449b9..d7cd0e5b8 100644
+--- a/policy/modules/kernel/files.if
++++ b/policy/modules/kernel/files.if
+@@ -3458,6 +3458,7 @@ interface(`files_manage_etc_files',`
+ 	')
+ 
+ 	manage_files_pattern($1, etc_t, etc_t)
++        manage_chr_files_pattern($1, etc_t, etc_t)
+ 	read_lnk_files_pattern($1, etc_t, etc_t)
+ ')
+ 
+diff --git a/policy/modules/system/mount.te b/policy/modules/system/mount.te
+index 687c532e1..d3f2cfc17 100644
+--- a/policy/modules/system/mount.te
++++ b/policy/modules/system/mount.te
+@@ -45,7 +45,7 @@ application_domain(unconfined_mount_t, mount_exec_t)
+ #
+ 
+ # setuid/setgid needed to mount cifs
+-allow mount_t self:capability { chown dac_override dac_read_search ipc_lock setgid setuid sys_admin sys_rawio sys_tty_config };
++allow mount_t self:capability { chown dac_override dac_read_search ipc_lock setgid setuid sys_admin sys_rawio sys_tty_config fowner mknod };
+ dontaudit mount_t self:capability { kill net_admin };
+ dontaudit mount_t self:process setrlimit;
+ 
+@@ -71,9 +71,23 @@ kernel_dontaudit_write_proc_dirs(mount_t)
+ # To load binfmt_misc kernel module
+ kernel_request_load_module(mount_t)
+ 
++# Following can be allowed with bluetooth_admin(mount_t) but gives broader permission
++bluetooth_read_config(mount_t)
++allow mount_t bluetooth_var_lib_t:dir manage_dir_perms;
++
+ # required for mount.smbfs
+ corecmd_exec_bin(mount_t)
+ 
++# This all can be included with container_admin(mount_t) interface but this interface gives broader permissions
++allow mount_t container_config_t:dir { create write add_name read };
++container_manage_dirs(mount_t)
++container_manage_files(mount_t)
++allow mount_t container_file_t:blk_file { create unlink };
++container_manage_var_lib_dirs(mount_t)
++container_read_var_lib_files(mount_t)
++
++dbus_read_config(mount_t)
++
+ dev_getattr_all_blk_files(mount_t)
+ dev_getattr_generic_blk_files(mount_t)
+ dev_list_all_dev_nodes(mount_t)
+@@ -88,12 +102,18 @@ dev_getattr_sound_dev(mount_t)
+ # Early devtmpfs, before udev relabel
+ dev_dontaudit_rw_generic_chr_files(mount_t)
+ 
++# Can be allowed by dnsmasq_admin
++dnsmasq_read_config(mount_t)
++allow mount_t dnsmasq_lease_t:file { create getattr read append open };
++
+ domain_use_interactive_fds(mount_t)
+ 
+ files_search_all(mount_t)
+-files_read_etc_files(mount_t)
++files_manage_etc_dirs(mount_t)
++files_manage_etc_files(mount_t)
+ files_manage_etc_runtime_files(mount_t)
+ files_etc_filetrans_etc_runtime(mount_t, file)
++files_mounton_etc_dirs(mount_t)
+ files_mounton_all_mountpoints(mount_t)
+ files_unmount_rootfs(mount_t)
+ # These rules need to be generalized.  Only admin, initrc should have it:
+@@ -122,7 +142,18 @@ fs_dontaudit_write_all_image_files(mount_t)
+ mls_file_read_all_levels(mount_t)
+ mls_file_write_all_levels(mount_t)
+ 
++modutils_read_module_config(mount_t)
++
++allow mount_t ntp_drift_t:file { write setattr };
++
++# Can be allowed with networkmanager_admin
++allow mount_t NetworkManager_etc_t:dir manage_dir_perms;
++allow mount_t NetworkManager_etc_rw_t:dir manage_dir_perms;
++allow mount_t NetworkManager_etc_rw_t:file manage_file_perms;
++networkmanager_manage_lib_files(mount_t)
++
+ selinux_get_enforce_mode(mount_t)
++seutil_read_default_contexts(mount_t)
+ 
+ storage_raw_read_fixed_disk(mount_t)
+ storage_raw_write_fixed_disk(mount_t)
+@@ -139,11 +170,16 @@ auth_use_nsswitch(mount_t)
+ 
+ init_use_fds(mount_t)
+ init_use_script_ptys(mount_t)
++init_relabel_var_lib_dirs(mount_t)
++init_manage_var_lib_files(mount_t)
+ init_dontaudit_getattr_initctl(mount_t)
+ init_dontaudit_read_state(mount_t)
+ init_dontaudit_write_runtime_socket(mount_t)
+ 
+ logging_send_syslog_msg(mount_t)
++logging_manage_audit_config(mount_t)
++
++allow mount_t ld_so_cache_t:file { create write setattr rename };
+ 
+ miscfiles_read_localization(mount_t)
+ 
+@@ -154,6 +190,46 @@ selinux_getattr_fs(mount_t)
+ 
+ userdom_use_all_users_fds(mount_t)
+ 
++allow mount_t swupdate_conf_t:file read_file_perms;
++allow mount_t systemd_journal_t:dir manage_dir_perms;
++allow mount_t systemd_journal_t:file manage_file_perms;
++allow mount_t systemd_update_run_t:file manage_file_perms;
++allow mount_t systemd_unit_t:dir manage_dir_perms;
++allow mount_t systemd_unit_t:lnk_file { read getattr };
++allow mount_t svirt_runtime_t:dir manage_dir_perms;
++allow mount_t syslog_conf_t:file { getattr read open };
++allow mount_t systemd_rfkill_var_lib_t:dir { create read ioctl };
++allow mount_t systemd_rfkill_var_lib_t:file { getattr read open };
++allow mount_t system_dbusd_var_lib_t:lnk_file read;
++allow mount_t systemd_logind_var_lib_t:dir { create read ioctl };
++allow mount_t systemd_user_unit_t:dir read;
++allow mount_t systemd_user_unit_t:lnk_file { getattr read };
++allow mount_t tee_supplicant_var_lib_t:dir { create add_name };
++allow mount_t tmp_t:dir {manage_dir_perms relabel_dir_perms};
++allow mount_t tqftpserv_var_lib_t:dir { create read ioctl };
++allow mount_t udev_rules_t:dir read;
++allow mount_t udev_rules_t:file read_file_perms;
++allow mount_t urm_config_t:file read_file_perms;
++allow mount_t usr_t:dir { create add_name };
++allow mount_t user_home_dir_t:dir { create add_name };
++allow mount_t user_home_t:dir create;
++allow mount_t user_home_t:file create;
++allow mount_t var_t:dir { manage_dir_perms relabel_dir_perms };
++allow mount_t var_t:file manage_file_perms;
++allow mount_t var_lib_t:dir manage_dir_perms;
++allow mount_t var_log_t:lnk_file read_lnk_file_perms;
++allow mount_t var_lock_t:lnk_file {manage_lnk_file_perms relabel_lnk_file_perms};
++allow mount_t var_run_t:lnk_file {manage_lnk_file_perms relabel_lnk_file_perms};
++allow mount_t var_spool_t:dir {manage_dir_perms relabel_dir_perms};
++allow mount_t virt_etc_t:file { getattr read open };
++allow mount_t virt_etc_t:dir { create setattr write rename reparent add_name };
++allow mount_t virt_etc_rw_t:dir manage_dir_perms;
++allow mount_t virt_etc_rw_t:file { getattr read open create write rename };
++allow mount_t virt_etc_rw_t:lnk_file { getattr read };
++allow mount_t virt_var_lib_t:dir { create rename reparent add_name remove_name };
++allow mount_t virt_var_lib_t:file { create read write open setattr rename };
++allow mount_t virt_script_exec_t:file { getattr read open execute };
++
+ ifdef(`distro_redhat',`
+ 	optional_policy(`
+ 		auth_read_pam_console_data(mount_t)
+diff --git a/policy/modules/system/swupdate.fc b/policy/modules/system/swupdate.fc
+index badc5b63a..8e31bb261 100644
+--- a/policy/modules/system/swupdate.fc
++++ b/policy/modules/system/swupdate.fc
+@@ -25,3 +25,5 @@
+ 
+ /etc/rc\.d/init\.d/swupdate          --  gen_context(system_u:object_r:swupdate_initrc_exec_t,s0)
+ /etc/init\.d/swupdate                --  gen_context(system_u:object_r:swupdate_initrc_exec_t,s0)
++
++/usr/bin/mirror-copy		      -- gen_context(system_u:object_r:swupdate_exec_t,s0)
+-- 
+2.43.0
+
