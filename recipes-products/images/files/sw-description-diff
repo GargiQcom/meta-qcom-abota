@@ -78,7 +78,7 @@ software =
         {
             filename = "rootfs.rdiff";
             type = "rdiff_image";
-            sha256 = "@@SHA256_SYSTEM@@";
+            sha256 = "@@SHA256_ROOTFS@@";
             hook = "set_device";
 
             properties: {
