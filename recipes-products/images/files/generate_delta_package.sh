@@ -10,9 +10,9 @@
 # Usage:
 #   ./generate_delta_package.sh --output OUT.swu \
 #       --source-dir DIR --dest-dir DIR \
-#       --scripts DIR \
+#       --scripts DIR --machine MACHINE \
 #       [--mode differential|stream] [--images "img1 img2 ..."] \
-#       [--machine MACHINE] [--delta-url URL] \
+#       [--delta-url URL] \
 #       [--sign --cert CERT --key KEY]
 #
 # --images is a space-separated list of image basenames (as they appear in
@@ -46,14 +46,14 @@
 #   ./generate_delta_package.sh --output ota-delta.swu --sign \
 #       --cert /path/to/cert.pem --key /path/to/key.pem \
 #       --source-dir /path/to/old/build --dest-dir /path/to/new/build \
-#       --scripts .
+#       --scripts . --machine iq-8275-evk
 #
 # Example (stream mode):
 #   ./generate_delta_package.sh --output ota-stream.swu --mode stream --sign \
 #       --cert /path/to/cert.pem --key /path/to/key.pem \
 #       --source-dir /path/to/old/build --dest-dir /path/to/new/build \
-#       --scripts . \
-#       --delta-url https://update.example.com/qcs8300-ride-sx/
+#       --scripts . --machine iq-8275-evk \
+#       --delta-url https://update.example.com/iq-8275-evk/
 
 set -euo pipefail
 
@@ -72,11 +72,11 @@ else
 fi
 
 usage() {
-    echo "Usage: $0 --output OUT.swu --source-dir DIR --dest-dir DIR --scripts DIR [--mode differential|stream] [--images \"img1 img2 ...\"] [--machine MACHINE] [--delta-url URL] [--sign --cert CERT --key KEY]" >&2
+    echo "Usage: $0 --output OUT.swu --source-dir DIR --dest-dir DIR --scripts DIR --machine MACHINE [--mode differential|stream] [--images \"img1 img2 ...\"] [--delta-url URL] [--sign --cert CERT --key KEY]" >&2
     exit 1
 }
 
-MACHINE="qcs8300-ride-sx"
+MACHINE=""
 OUTPUT_SWU=""
 SCRIPTS_DIR=""
 SOURCE_DIR=""
@@ -148,6 +148,7 @@ done
 [ -n "$SOURCE_DIR" ] || usage
 [ -n "$DEST_DIR" ] || usage
 [ -n "$SCRIPTS_DIR" ] || usage
+[ -n "$MACHINE" ] || { echo "Error: --machine is required (e.g. --machine iq-8275-evk)" >&2; usage; }
 
 case "$MODE" in
     differential|stream) ;;
