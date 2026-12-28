@@ -78,7 +78,7 @@ software =
         {
             filename = "rootfs.img.zck.header";
             type = "delta";
-            sha256 = "@@SHA256_SYSTEM@@";
+            sha256 = "@@SHA256_ROOTFS@@";
             hook = "set_device";
 
             properties: {
