@@ -150,8 +150,9 @@ a production OTA.
        --output ~/abota-ota/test-rdiff.swu \
        --source-dir ~/abota-ota/source \
        --dest-dir /path/to/build/tmp/deploy/images/<machine_name> \
-       --scripts .
-   # Example: --dest-dir /path/to/build/tmp/deploy/images/iq-8275-evk
+       --scripts . \
+       --machine <machine_name>
+   # Example: --dest-dir /path/to/build/tmp/deploy/images/iq-8275-evk --machine iq-8275-evk
    ```
 
    By default the delta covers both `rootfs.img` and `efi.bin`; restrict it
@@ -169,8 +170,9 @@ a production OTA.
        --key  /path/to/qcom-swupdate-dev.key.pem \
        --source-dir ~/abota-ota/source \
        --dest-dir /path/to/build/tmp/deploy/images/<machine_name> \
-       --scripts .
-   # Example: --dest-dir /path/to/build/tmp/deploy/images/iq-8275-evk
+       --scripts . \
+       --machine <machine_name>
+   # Example: --dest-dir /path/to/build/tmp/deploy/images/iq-8275-evk --machine iq-8275-evk
    ```
 
 ### Apply the update on the device
